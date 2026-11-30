@@ -1,0 +1,39 @@
+{
+  "machine": {
+    "cpu": "Apple M5",
+    "cpus_usable": 10,
+    "pytorch_cpu_threads": 4,
+    "pytorch": "2.15.0",
+    "python": "3.12.15"
+  },
+  "day": "t15.2025.04.13",
+  "warmup": 50,
+  "timing": {
+    "pytorch plain / cpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 1.833979,
+        "p99": 3.300385,
+        "worst": 4.196875
+      },
+      "whole_step_ms": {
+        "typical": 1.8435825000000001,
+        "p99": 3.3268650699999998,
+        "worst": 7.879209
+      }
+    },
+    "pytorch ahead / cpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 0.514,
+        "p99": 1.00927292,
+        "worst": 2.530334
+      },
+      "whole_step_ms": {
+        "typical": 1.910771,
+        "p99": 3.6274515899999997,
+        "worst": 10.755
+      }
+    }
+  }
+}

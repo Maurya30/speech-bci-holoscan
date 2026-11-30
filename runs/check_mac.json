@@ -1,0 +1,22 @@
+{
+  "reference": "model.forward, PyTorch, CPU, float32, one whole sentence at a time",
+  "days": 41,
+  "sentences": 1426,
+  "steps": 324625,
+  "tolerance": 0.001,
+  "largest_reference_score": 58.61273956298828,
+  "phoneme_error_rate": 0.10113065326633165,
+  "published_phoneme_error_rate": 0.10100985318422318,
+  "decoders": {
+    "pytorch plain / cpu": {
+      "largest_difference": 0.00015878677368164062,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "pytorch ahead / cpu": {
+      "largest_difference": 0.0001583099365234375,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    }
+  }
+}

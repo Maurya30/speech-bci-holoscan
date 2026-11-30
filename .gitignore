@@ -1,0 +1,6 @@
+data/
+bundle.tar
+__pycache__/
+*.so
+runs/*.log
+.venv/
