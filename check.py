@@ -16,6 +16,7 @@ import torch
 
 import data
 import model as gru
+from bench import usable_cpus
 from live import AheadDecoder, PlainDecoder, replay
 
 
@@ -40,10 +41,12 @@ def main():
     parser.add_argument("--days", type=int, default=None, help="only the last N recording days")
     parser.add_argument("--only", default="", help="only the decoders with this in their name, e.g. kernels")
     parser.add_argument("--tolerance", type=float, default=1e-3)
+    parser.add_argument("--threads", type=int, default=None, help="PyTorch CPU threads")
     parser.add_argument("--out", type=Path, default=Path("runs") / "check.json")
     args = parser.parse_args()
 
     torch.backends.cudnn.allow_tf32 = False   # compare float32 with float32
+    torch.set_num_threads(args.threads or min(torch.get_num_threads(), usable_cpus()))
     cpu_model, published_per = gru.load(args.data)
     gpu_model = gru.load(args.data, "cuda")[0] if torch.cuda.is_available() else None
     days = data.sessions(args.data)[-args.days:] if args.days else data.sessions(args.data)

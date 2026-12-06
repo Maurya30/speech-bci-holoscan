@@ -4,6 +4,7 @@
 #
 #   bash run.sh                    every step
 #   bash run.sh pipeline check     only the steps named: build, quick, bench, pipeline, check
+#   THREADS=9 bash run.sh          PyTorch CPU threads, if the machine's CPU limit is not detected
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p runs
@@ -12,6 +13,7 @@ export PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1
 trap 'echo "FAILED in the step above (run.sh line $LINENO)"' ERR
 
 steps="${*:-build quick bench pipeline check}"
+threads=${THREADS:+--threads $THREADS}
 step() { printf '\n== %s ==\n' "$1"; }
 want() { [[ " $steps " == *" $1 "* ]]; }
 
@@ -44,12 +46,12 @@ fi
 
 if want quick; then
     step "quick check: every decoder on one recording day"
-    python check.py --days 1 --out runs/check_one_day.json
+    python check.py --days 1 --out runs/check_one_day.json $threads
 fi
 
 if want bench; then
     step "time each decoder"
-    python bench.py
+    python bench.py $threads
 fi
 
 if want pipeline; then
@@ -62,7 +64,7 @@ fi
 
 if want check; then
     step "full check: the kernels on every recording day in data/"
-    python check.py --only kernels
+    python check.py --only kernels $threads
 fi
 
 step "results"

@@ -27,12 +27,19 @@ from live import AheadDecoder, PlainDecoder
 
 
 def usable_cpus():
-    try:
-        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
-        if quota != "max":
-            return max(1, int(quota) // int(period))
-    except (OSError, ValueError):
-        pass
+    """CPUs this process may really use: a container's quota if it has one, else every CPU."""
+    limits = [("/sys/fs/cgroup/cpu.max", None),
+              ("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", "/sys/fs/cgroup/cpu/cpu.cfs_period_us")]
+    for quota_file, period_file in limits:
+        try:
+            if period_file:
+                quota, period = Path(quota_file).read_text(), Path(period_file).read_text()
+            else:
+                quota, period = Path(quota_file).read_text().split()
+            if quota.strip() not in ("max", "-1"):
+                return max(1, round(int(quota) / int(period)))
+        except (OSError, ValueError):
+            pass
     return os.cpu_count()
 
 
