@@ -9,6 +9,7 @@
 """
 
 import argparse
+import gc
 import json
 import time
 from pathlib import Path
@@ -99,6 +100,8 @@ def warm_up(decoder, rows):
         decoder.settle()
     decoder.wait()
     decoder.reset()
+    gc.collect()
+    gc.freeze()   # a full collection over everything loaded so far takes tens of ms
 
 
 def summarise(ns):

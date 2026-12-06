@@ -11,6 +11,7 @@ A live stream gives it 20 ms to do that.
 """
 
 import argparse
+import gc
 import json
 import os
 import platform
@@ -70,6 +71,8 @@ def summarise(times_ns):
 
 def time_decoder(decoder, rows, steps, warmup):
     decoder.reset()
+    gc.collect()
+    gc.freeze()   # a full collection over everything loaded so far takes tens of ms; keep it out of the loop
     after_last_row, whole_step, since_step = [], [], 0
     for row in rows:
         start = time.perf_counter_ns()
