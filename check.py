@@ -38,6 +38,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data")
     parser.add_argument("--days", type=int, default=None, help="only the last N recording days")
+    parser.add_argument("--only", default="", help="only the decoders with this in their name, e.g. kernels")
     parser.add_argument("--tolerance", type=float, default=1e-3)
     parser.add_argument("--out", type=Path, default=Path("runs") / "check.json")
     args = parser.parse_args()
@@ -47,7 +48,7 @@ def main():
     gpu_model = gru.load(args.data, "cuda")[0] if torch.cuda.is_available() else None
     days = data.sessions(args.data)[-args.days:] if args.days else data.sessions(args.data)
 
-    decoders = candidates(cpu_model, gpu_model)
+    decoders = {name: decoder for name, decoder in candidates(cpu_model, gpu_model).items() if args.only in name}
     stats, sentences, steps, edits, phonemes, largest_score = {}, 0, 0, 0, 0, 0.0
     start = time.time()
     with torch.inference_mode():

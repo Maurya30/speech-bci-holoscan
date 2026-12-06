@@ -21,6 +21,8 @@ import data
 import model as gru
 from live import AheadDecoder, PlainDecoder
 
+QUEUE = 64   # rows that may wait for the decoder before the run is stopped: 1.28 s
+
 
 def build(rows, decoder, steps, log, threads):
     n_rows = gru.WINDOW - gru.PAD + gru.HOP * (steps - 1)
@@ -46,7 +48,7 @@ def build(rows, decoder, steps, log, threads):
         out = hs.Output("scores", hs.pyobject)
 
         def setup(self, spec):
-            spec.input(self.rows_in, queue_depth=4)
+            spec.input(self.rows_in, queue_depth=QUEUE)
             spec.output(self.out)
 
         def contract(self):
@@ -64,7 +66,7 @@ def build(rows, decoder, steps, log, threads):
         scores_in = hs.Input("scores", hs.pyobject)
 
         def setup(self, spec):
-            spec.input(self.scores_in, queue_depth=4)
+            spec.input(self.scores_in, queue_depth=QUEUE)
             self.last = 0
 
         def contract(self):
@@ -82,12 +84,21 @@ def build(rows, decoder, steps, log, threads):
     recording = graph.op(Recording, "recording")
     decode = graph.op(Decode, "decode")
     phonemes = graph.op(Phonemes, "phonemes")
-    graph.add_flow(recording.rows, decode.rows, queue_depth=4)
-    graph.add_flow(decode.scores, phonemes.scores, queue_depth=4)
+    graph.add_flow(recording.rows, decode.rows, queue_depth=QUEUE)
+    graph.add_flow(decode.scores, phonemes.scores, queue_depth=QUEUE)
     if threads == "each":
         for name, op in (("recording", recording), ("decode", decode), ("phonemes", phonemes)):
             graph.partition(name).add(op)
     return graph
+
+
+def warm_up(decoder, rows):
+    """A few steps before the clock starts, so one-off start-up costs stay out of the live loop."""
+    for row in rows[:gru.WINDOW + 8 * gru.HOP]:
+        decoder.push(row)
+        decoder.settle()
+    decoder.wait()
+    decoder.reset()
 
 
 def summarise(ns):
@@ -125,6 +136,7 @@ def main():
 
     log = {"ticks": [], "steps": [], "phonemes": []}
     decoder = make_decoder(args.decoder, model, day)
+    warm_up(decoder, rows)
     plan = hs.compile(build(rows, decoder, args.steps + args.warmup, log, args.threads))
     if not plan:
         raise SystemExit(plan.summary())
