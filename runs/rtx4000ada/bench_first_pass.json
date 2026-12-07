@@ -1,0 +1,121 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC 7352 24-Core Processor",
+    "cpus_usable": 48,
+    "pytorch_cpu_threads": 24,
+    "pytorch": "2.15.0+cu132",
+    "python": "3.12.3",
+    "gpu": "NVIDIA RTX 4000 Ada Generation",
+    "nvidia_smi": "NVIDIA RTX 4000 Ada Generation, 595.112.07, 20475 MiB",
+    "cuda": "13.2",
+    "cudnn_tf32_allowed": true
+  },
+  "day": "t15.2025.04.13",
+  "warmup": 50,
+  "timing": {
+    "pytorch plain / cpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 9.096315,
+        "p99": 82.47478864,
+        "worst": 178.960407
+      },
+      "whole_step_ms": {
+        "typical": 9.153022,
+        "p99": 82.53111004,
+        "worst": 179.008779
+      }
+    },
+    "pytorch ahead / cpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 3.2519359999999997,
+        "p99": 74.54594822,
+        "worst": 91.348494
+      },
+      "whole_step_ms": {
+        "typical": 11.611300499999999,
+        "p99": 85.09255141999999,
+        "worst": 172.349931
+      }
+    },
+    "pytorch plain / gpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 0.6815500000000001,
+        "p99": 0.8049191,
+        "worst": 1.988419
+      },
+      "whole_step_ms": {
+        "typical": 0.714836,
+        "p99": 0.8491725099999999,
+        "worst": 2.226706
+      }
+    },
+    "pytorch ahead / gpu": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 1.119323,
+        "p99": 1.3512568,
+        "worst": 1.830214
+      },
+      "whole_step_ms": {
+        "typical": 2.2806125,
+        "p99": 2.70297901,
+        "worst": 3.69653
+      }
+    },
+    "kernels plain / row-major": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 1.705536,
+        "p99": 1.7497477,
+        "worst": 67.024948
+      },
+      "whole_step_ms": {
+        "typical": 1.749012,
+        "p99": 1.88946111,
+        "worst": 67.07429
+      }
+    },
+    "kernels plain / column-major": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 0.7636075,
+        "p99": 0.7889772899999999,
+        "worst": 0.978529
+      },
+      "whole_step_ms": {
+        "typical": 0.806164,
+        "p99": 0.91460161,
+        "worst": 1.093563
+      }
+    },
+    "kernels ahead / row-major": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 0.477485,
+        "p99": 0.49870689999999995,
+        "worst": 0.575177
+      },
+      "whole_step_ms": {
+        "typical": 1.886271,
+        "p99": 1.9863347999999998,
+        "worst": 4.789572
+      }
+    },
+    "kernels ahead / column-major": {
+      "steps": 2000,
+      "after_last_row_ms": {
+        "typical": 0.255497,
+        "p99": 0.27328959999999997,
+        "worst": 60.775602
+      },
+      "whole_step_ms": {
+        "typical": 0.888086,
+        "p99": 1.0016711900000002,
+        "worst": 61.433492
+      }
+    }
+  }
+}

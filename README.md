@@ -1,65 +1,69 @@
 # speech-bci-holoscan
 
-A speech brain-computer interface decoder running as a live NVIDIA Holoscan pipeline, with the decoder step written as CUDA kernels.
+A speech brain-computer interface decoder running live on a GPU. Brain data goes in, phonemes come out. It runs inside NVIDIA Holoscan, and the decoder is written as CUDA kernels.
 
-Rows of brain data from a public recording arrive every 20 ms. Every 80 ms the pipeline puts out one phoneme. The decoder is the UC Davis lab's published 5-layer GRU with their weights ([Card et al. 2024](https://www.nejm.org/doi/full/10.1056/NEJMoa2314132), [code](https://github.com/Neuroprosthetics-Lab/nejm-brain-to-text), [data](https://doi.org/10.5061/dryad.dncjsxm85)). The model and the recordings are theirs. What is mine is how it runs:
+## Results
 
-- the decoder as a streaming step in hand-written CUDA (`cuda/decoder.cu`, three kernels);
-- a way of ordering that step so that most of the work is done before the newest row arrives;
+Measured on a rented NVIDIA RTX 4000 Ada (a datacenter GPU, not a Jetson).
+
+- **Same answers as the published model.** On all 324,625 validation steps, the kernels pick the same phoneme as the published model.
+- **The answer is ready 2.7 times sooner than with PyTorch on the same GPU.** 0.26 ms after the data arrives, against 0.68 ms.
+- **Live in Holoscan, a row of brain data becomes a phoneme in 0.45 ms.**
+
+## What it does
+
+A speech BCI turns brain activity into speech while the person is trying to talk, so the decoder has to keep up with the data as it arrives.
+
+- Brain data arrives as one row of 512 numbers every 20 ms: two readings from each of 256 electrodes.
+- Every 4 rows, so every 80 ms, the decoder takes one step and puts out 41 scores, one for each phoneme it knows. The highest score is the phoneme.
+
+The decoder is the UC Davis lab's published model, a 5-layer GRU, with their weights ([Card et al. 2024](https://www.nejm.org/doi/full/10.1056/NEJMoa2314132), [code](https://github.com/Neuroprosthetics-Lab/nejm-brain-to-text), [data](https://doi.org/10.5061/dryad.dncjsxm85)). The model and the recordings are theirs. What is mine is how it runs:
+
+- the decoder as a live, row-by-row step in hand-written CUDA (`cuda/decoder.cu`, three kernels);
+- a way of ordering that step so most of it is done before the newest row arrives;
 - a Holoscan 5.0 application around it that plays a recording at its real pace and times every stage (`app.py`);
 - a check of every validation step against the published model (`check.py`).
 
-The GPU side is one command, `bash run.sh`, and `RUNPOD.md` has the steps for a rented datacenter GPU. It has not been on a Jetson.
+## The idea: do the work before the data arrives
 
-## The model, and where its work is
+A step looks at the newest 14 rows, and its answer is due when the last of them arrives. The plain way is to wait for that row and then do everything: 36.1 million multiplications.
 
-A row is 512 numbers: two features for each of 256 electrodes, every 20 ms. Before the GRU, each row is smoothed with its 4 neighbours on each side and passed through a 512 x 512 layer that is specific to the recording day. The newest 14 processed rows, laid end to end, are the input to a GRU with 5 layers of 768 units. A new step is taken every 4 rows, and a last layer turns the top layer's memory into 41 phoneme scores.
+Most of that work does not need the last row.
 
-Done the plain way, one step is 36.1 million multiplications:
+- **13 of the 14 rows are already here.** Each row's share of the work can be done when that row arrives.
+- **Part of every GRU layer only looks back.** A GRU layer combines its input with its memory, which is its own result from the step before. The memory part is known 80 ms early.
+- **Each row is prepared once.** A row is used by 3 or 4 steps. Its preparation is done once and kept.
 
-| Part | Size | Multiplications |
+So the decoder does that work in the 20 ms gaps between rows, when the GPU has nothing else to do. When the last row arrives, only a quarter of the step is left.
+
+```
+                  row 1     row 2     row 3     row 4 arrives
+plain             .         .         .         [=========== the whole step ===========] answer
+work done ahead   [==]      [==]      [==]      [===] answer
+```
+
+What is left to do once the last row is here:
+
+| Part of the step | Plain | Work done ahead |
 | --- | --- | --- |
-| Day layer, redone for all 14 rows | 512 x 512, 14 times | 3,670,016 |
-| Layer 1, input side | 2,304 x 7,168 | 16,515,072 |
-| Layer 1, memory side | 2,304 x 768 | 1,769,472 |
-| Layers 2 to 5, input side | 2,304 x 768, 4 times | 7,077,888 |
-| Layers 2 to 5, memory side | 2,304 x 768, 4 times | 7,077,888 |
-| Output layer | 41 x 768 | 31,488 |
-| Total | | 36,141,824 |
-
-## Doing the work before the last row arrives
-
-A step is due when its last row arrives. Most of the step does not need that row:
-
-- A GRU layer's memory side uses only its memory from the step before. All five can be worked out 80 ms early.
-- Layer 1's input side is a sum over the 14 rows of the patch. Each row's part can be added to a running sum as soon as that row exists. A row belongs to 3 or 4 steps, at a different position in each, so there are 4 running sums.
-- The day layer's result for a row does not depend on which step uses it, so it is worked out once.
-
-What is left between the last row arriving and the scores coming out:
-
-| Part | Multiplications |
-| --- | --- |
-| Day layer for the newest row | 262,144 |
-| Layer 1, the newest row's 512 columns | 1,179,648 |
-| Layers 2 to 5, input side | 7,077,888 |
-| Output layer | 31,488 |
-| Total | 8,551,168 |
-
-That is 24% of the plain step. The total work per step hardly changes (33.5 million instead of 36.1 million): it moves into the 20 ms gaps between rows. So this buys latency, not power.
-
-The answer is the same sum taken in a different order, so the scores agree to rounding, not bit for bit.
+| Preparing rows (the day layer) | all 14 rows | the newest row |
+| Layer 1, input part | all 14 rows | the newest row |
+| Layers 1 to 5, memory part | all five | none |
+| Layers 2 to 5, input part | all four | all four |
+| Output layer | yes | yes |
+| Multiplications | 36.1 million | 8.6 million |
 
 ## The kernels
 
-`cuda/decoder.cu` has three kernels. In each, one GPU thread works out one output number.
+`cuda/decoder.cu` has three kernels. In each one, a GPU thread works out one output number.
 
-- `matvec`: a matrix times a vector, added to a starting value. It does the running sums, the input and memory sides of every layer, and the output layer.
-- `day_layer`: the day's 512 x 512 layer followed by softsign, for one row or for 14.
-- `gates`: the GRU's reset, update and candidate equations for one layer.
+- `matvec`: a matrix times a vector, added to a starting value. It does every layer's input part and memory part, the running sums that hold the work done ahead, and the output layer.
+- `day_layer`: prepares a row. Each recording day has its own 512 x 512 layer, followed by a squashing function.
+- `gates`: the GRU's own equations for one layer.
 
-The weights can sit in GPU memory row by row or column by column, chosen when the decoder is created. With one thread per output, neighbouring threads read the same column of neighbouring rows, so column by column puts what they read at the same moment side by side. `bench.py` times both.
+The weights are stored column by column, so that GPU threads working side by side read memory that sits side by side. That alone makes a step about twice as fast as storing them row by row.
 
-Memory, running sums and weights stay on the GPU. A step uploads 512 numbers and downloads 41.
+The model's memory, the running sums and the weights all stay on the GPU. A step uploads 512 numbers and downloads 41.
 
 ## The pipeline
 
@@ -70,46 +74,81 @@ recording  ->  decode  ->  phonemes
 every 20 ms    each row    each set of scores
 ```
 
-`recording` plays the public recording one row per clock tick. `decode` pushes the row into a decoder and sends on the scores when a step completes. `phonemes` prints the phonemes and records how long each row took to get there, split into waiting, decoding and hand-off.
+`recording` plays the public recording one row per clock tick. `decode` pushes the row into the decoder and sends on the scores when a step completes. `phonemes` prints the phonemes and records how long each row took to get there.
 
-The app has been run end to end in a Linux container, with the PyTorch decoder on the CPU.
+## Results in detail
 
-## Results on a laptop CPU
-
-These are for the two decoders in their PyTorch form (`live.py`), on an Apple M5 laptop's CPU. The CUDA decoder needs an NVIDIA GPU: `run.sh` runs the same check and the same timing for it, in both modes and both layouts, and writes `runs/results.json`.
+Everything here was measured on 6 December 2026 on a RunPod pod: NVIDIA RTX 4000 Ada (20 GB), CUDA 13.0, PyTorch 2.15, Holoscan 5.0.0, Ubuntu 24.04. Every number is in `runs/rtx4000ada/results.json`.
 
 ### Same answers as the published model
 
-All 1,426 validation sentences of the 41 recording days that have them, 324,625 steps. The reference is the model run on each whole sentence in PyTorch on the CPU. A decoder passes if no score is further than 0.001 from the reference; the scores themselves are up to 58.6 in size. From `runs/check_mac.json`:
+The check runs all 1,426 validation sentences, from 41 recording days, through the kernels: 324,625 steps. Each step's 41 scores are compared with the published model run on the whole sentence in PyTorch.
 
-| Decoder | Largest difference | Steps with another best phoneme |
+| Kernels | Largest difference in any score | Steps with a different phoneme |
 | --- | --- | --- |
-| PyTorch, plain live loop, CPU | 0.00016 | 0 |
-| PyTorch, work done ahead, CPU | 0.00016 | 0 |
+| Plain, weights row by row | 0.00020 | 0 |
+| Plain, weights column by column | 0.00020 | 0 |
+| Work done ahead, weights row by row | 0.00010 | 0 |
+| Work done ahead, weights column by column | 0.00010 | 0 |
 
-Greedy decoding of the reference gives a phoneme error rate of 10.11% on these sentences. The published checkpoint records 10.10% for itself.
+The scores are up to 58.6 in size, so 0.0002 is rounding: the same sums added up in a different order.
 
-### Time per step
+The phoneme error rate on these sentences is 10.11%. The published checkpoint records 10.10% for itself, so this is the published model, rebuilt.
 
-2,000 steps fed back to back, after 50 warm-up steps. "After the last row" runs from the row that completes a step arriving to its 41 scores being ready. "Whole step" is all four rows, including the work done ahead. Times in milliseconds, from `runs/bench_mac.json`: PyTorch 2.15 on 4 CPU threads.
+### Ready sooner
 
-| Decoder | After the last row: typical | p99 | worst | Whole step: typical |
-| --- | --- | --- | --- | --- |
-| PyTorch, plain, CPU | 1.834 | 3.300 | 4.197 | 1.844 |
-| PyTorch, work done ahead, CPU | 0.514 | 1.009 | 2.530 | 1.911 |
+The time that matters is from the last row of a step arriving to the 41 scores being ready. These are typical times over 2,000 steps.
 
-Doing the work ahead brings the typical time after the last row from 1.83 ms to 0.51 ms. The whole step takes about as long as before.
+| What changed | Before | After | Times sooner |
+| --- | --- | --- | --- |
+| PyTorch's GRU, replaced by the kernels with the work done ahead | 0.68 ms | 0.26 ms | 2.7 |
+| The kernels, plain, then with the work done ahead | 0.76 ms | 0.26 ms | 3.0 |
+| The work done ahead, written in PyTorch, then in kernels | 1.04 ms | 0.26 ms | 4.1 |
+| Weights row by row, then column by column | 0.48 ms | 0.26 ms | 1.9 |
 
-## What this does not show
+All eight decoders. "Typical" is the middle step. "99 in 100" means 99 steps out of 100 were at least this fast. Times in milliseconds.
 
-- **No Jetson.** `RUNPOD.md` is for a rented datacenter GPU. Holoscan 5.0 lists the Jetson Orin Nano as a tested platform and the same code should build there, but I have not done it, and timings from a datacenter card do not carry over.
-- **No power measurement.**
-- **Only the decoder.** A speech BCI also needs a language model to turn phonemes into words and, for a voice, speech synthesis. Neither is here. Nor is anything before the features: spike detection from raw voltages.
-- **Phonemes, not words.** The 10.11% is a phoneme error rate.
-- **One participant, public data.**
-- **Simple kernels.** One thread adds up a whole row of products, up to 7,168 of them, one after another. Splitting each sum across a warp is the obvious next thing to try.
-- **Python operators.** The Holoscan operators are Python around a C++ library. A device would use Holoscan's C++ API.
-- **The latency budget is not tight here.** A step is due every 80 ms and the plain version already takes about 2 ms on a laptop CPU. The time saved is headroom for a smaller board or a larger model.
+| Decoder | Typical | 99 in 100 |
+| --- | --- | --- |
+| PyTorch, plain, CPU | 8.656 | 26.673 |
+| PyTorch, work done ahead, CPU | 3.128 | 20.468 |
+| PyTorch, plain, GPU | 0.683 | 0.781 |
+| PyTorch, work done ahead, GPU | 1.044 | 1.302 |
+| Kernels, plain, weights row by row | 1.708 | 1.734 |
+| Kernels, plain, weights column by column | 0.761 | 0.788 |
+| Kernels, work done ahead, weights row by row | 0.484 | 0.500 |
+| Kernels, work done ahead, weights column by column | 0.256 | 0.271 |
+
+### Live in the Holoscan pipeline
+
+`app.py` plays the recording at its real pace, one row every 20 ms, for 500 steps. The time is from the `recording` operator sending the last row of a step to the `phonemes` operator receiving its scores. Times in milliseconds.
+
+| Decoder | Typical | 99 in 100 |
+| --- | --- | --- |
+| Kernels, work done ahead, all operators on one thread | 0.450 | 0.724 |
+| Kernels, work done ahead | 0.499 | 1.127 |
+| Kernels, plain | 1.079 | 2.836 |
+| PyTorch, plain, GPU | 1.426 | 4.006 |
+| PyTorch, work done ahead, GPU | 2.414 | 4.589 |
+
+With the work done ahead, a row becomes a phoneme 2.9 times sooner than with PyTorch in the same pipeline: 0.50 ms against 1.43 ms. Passing a message from one operator to the next typically costs 0.04 to 0.08 ms.
+
+### On a laptop CPU
+
+The idea does not need a GPU. The same two orderings written in PyTorch (`live.py`), on an Apple M5 laptop's CPU with 4 threads:
+
+| Decoder | Typical | 99 in 100 |
+| --- | --- | --- |
+| PyTorch, plain, CPU | 1.834 | 3.300 |
+| PyTorch, work done ahead, CPU | 0.514 | 1.009 |
+
+That is 3.6 times sooner. Both were checked on the same 324,625 steps and pick the same phoneme as the published model on every one. The files are `runs/check_mac.json` and `runs/bench_mac.json`.
+
+## Next
+
+- Run it on a Jetson Orin Nano. Holoscan 5.0 lists it as a tested platform.
+- Write the three operators in Holoscan's C++ API.
+- Split each sum across a group of GPU threads, to make the kernels themselves faster.
 
 ## Run it
 
@@ -129,7 +168,7 @@ With one (CUDA 13, Ubuntu 24.04, Python 3.12):
 bash run.sh
 ```
 
-That builds the kernels, runs the check and the timing for every decoder, runs the Holoscan pipeline, and writes `runs/results.json`. `RUNPOD.md` has the steps for a rented GPU.
+That builds the kernels, checks every decoder on one recording day, times them, runs the Holoscan pipeline, checks the kernels on every day, and writes `runs/results.json`. `RUNPOD.md` has the steps for a rented GPU.
 
 ## Files
 
@@ -144,3 +183,4 @@ That builds the kernels, runs the check and the timing for every decoder, runs t
 | `app.py` | The Holoscan pipeline |
 | `run.sh`, `report.py` | Everything in one command, and the tables from its results |
 | `pack.py`, `RUNPOD.md` | Getting the data onto a rented GPU, and the steps there |
+| `runs/` | The result files: `rtx4000ada/` from the rented GPU, `*_mac.json` from the laptop |

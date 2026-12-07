@@ -1,6 +1,6 @@
 # Running it on a rented GPU
 
-One command on a rented NVIDIA GPU builds the kernels, checks them against the published model, times every decoder, runs the Holoscan pipeline and writes `runs/results.json`. These are the steps on RunPod. Prices are from runpod.io/pricing as updated on 2026-11-26.
+One command on a rented NVIDIA GPU builds the kernels, checks them against the published model, times every decoder, runs the Holoscan pipeline and writes `runs/results.json`. These are the steps on RunPod, as I ran them on 2026-12-06 for the results in the README.
 
 ## 1. On the Mac: pack the data
 
@@ -16,8 +16,8 @@ That writes `bundle.tar` with every recording day, about 1.9 GB. With a slow upl
 
 In the RunPod console: **Pods → + New → Pod**.
 
-1. **GPU:** an **RTX A5000** (24 GB), count 1. It is listed at $0.27 an hour on Secure Cloud and $0.16 on Community Cloud. Any NVIDIA GPU from the Ampere generation on works; the results file records which one it was.
-2. **Template:** the official **Runpod PyTorch** template. In its CUDA dropdown pick **13.0**, Ubuntu 24.04. The image name should read `runpod/pytorch:2.2.0-cu1300-torch2130-ubuntu2404` or the same with a newer torch. Holoscan 5.0 needs CUDA 13, so the 12.x images do not work.
+1. **GPU:** count 1. I used an **RTX 4000 Ada** (20 GB) at $0.29 an hour, because the RTX A5000 and A4500 were out of capacity that day. Any NVIDIA GPU from the Ampere generation on works; the results file records which one it was.
+2. **Template:** the official **Runpod PyTorch** template. It opens on a CUDA 12 version, so pick a CUDA 13.0 one from its version list: I used **2.15.0 · CUDA 13.0.0**, image `runpod/pytorch:2.2.0-cu1300-torch2150-ubuntu2404`. Holoscan 5.0 needs CUDA 13, so the 12.x images do not work.
 3. If the pod fails to start with "OCI runtime create failed", the host's driver is too old for CUDA 13: under **Additional filters → CUDA Versions** pick 13.0 and deploy again.
 4. Keep the default disks. **Deploy**.
 
@@ -59,17 +59,17 @@ The other way, with nothing to install: **Connect → Jupyter Lab**, open `/work
 bash run.sh
 ```
 
-Each step prints a header, and the script stops at the first failure. It checks one recording day first, so a broken kernel is caught before anything long starts. Then come the timing, the Holoscan pipeline and the check over every day in the bundle. Everything it prints is also in `runs/run.log`. A good run ends with the result tables and `ALL STEPS PASSED`.
+Each step prints a header, and the script stops at the first failure. It checks every decoder on one recording day first, so a broken kernel is caught before anything long starts. Then come the timing, the Holoscan pipeline and the check of the kernels over every day in the bundle. Everything it prints is also in `runs/run.log`. A good run ends with the result tables and `ALL STEPS PASSED`.
+
+The script reads the pod's CPU limit to choose PyTorch's CPU thread count. If the machine section of the timing shows the wrong count, give it: `THREADS=9 bash run.sh`. Steps can be run on their own, for example `bash run.sh bench pipeline`; the names are `build`, `quick`, `bench`, `pipeline` and `check`.
 
 ## 6. Bring the results back
 
 ```bash
-cat runs/results.json
+tar -czf results.tgz runs && runpodctl send results.tgz
 ```
 
-Copy what it prints, or on the pod run `runpodctl send runs/results.json` and paste the `runpodctl receive` line into a terminal on the Mac, inside this folder's `runs/`.
-
-If a step failed, `runs/run.log` has the reason. Send that back instead.
+Paste the `runpodctl receive` line it prints into a terminal on the Mac and unpack `results.tgz` there. `runs/results.json` has the numbers and `runs/run.log` has everything that was printed, including the reason if a step failed.
 
 ## 7. Stop paying
 
@@ -77,4 +77,4 @@ On the Pods page, **Terminate** the pod (the trash icon). *Stop* is not enough: 
 
 ## How long it takes
 
-The check over all 41 days is the long part. On an Apple M5 the reference and the two PyTorch live decoders took 24 minutes over those sentences; the pod runs eight decoders, six of them on the GPU. The five pipeline runs play 525 steps each at real pace, 42 seconds apiece.
+On the RTX 4000 Ada pod: the check of all eight decoders on one day took 6 minutes, the timing about 2, the five pipeline runs about 4 (each plays 525 steps at real pace, 42 seconds), and the check of the kernels over all 41 days took 35 minutes. With the install that is under an hour, so about 30 cents at that price.

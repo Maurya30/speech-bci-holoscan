@@ -1,0 +1,52 @@
+{
+  "reference": "model.forward, PyTorch, CPU, float32, one whole sentence at a time",
+  "days": 1,
+  "sentences": 25,
+  "steps": 5818,
+  "tolerance": 0.001,
+  "largest_reference_score": 58.61269760131836,
+  "phoneme_error_rate": 0.21398002853067047,
+  "published_phoneme_error_rate": 0.10100985318422318,
+  "decoders": {
+    "pytorch plain / cpu": {
+      "largest_difference": 8.20159912109375e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "pytorch ahead / cpu": {
+      "largest_difference": 3.24249267578125e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "pytorch plain / gpu": {
+      "largest_difference": 4.1961669921875e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "pytorch ahead / gpu": {
+      "largest_difference": 3.62396240234375e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "kernels plain / row-major": {
+      "largest_difference": 9.822845458984375e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "kernels plain / column-major": {
+      "largest_difference": 9.822845458984375e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "kernels ahead / row-major": {
+      "largest_difference": 7.2479248046875e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    },
+    "kernels ahead / column-major": {
+      "largest_difference": 7.2479248046875e-05,
+      "steps_with_other_best_phoneme": 0,
+      "passed": true
+    }
+  }
+}

@@ -1,0 +1,552 @@
+
+== machine ==
+Sun Dec  6 23:03:40 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX 4000 Ada Gene...    On  |   00000000:81:00.0 Off |                  Off |
+| 30%   35C    P8              9W /  130W |       2MiB /  20475MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Build cuda_13.0.r13.0/compiler.36424714_0
+/usr/bin/make
+/usr/bin/g++
+Python 3.12.3
+
+== install ==
+holoscan 5.0.0 torch 2.15.0+cu132 cuda 13.2
+
+== build the kernels ==
+make: Entering directory '/workspace/speech-bci-holoscan/cuda'
+nvcc -O3 -std=c++17 -shared -Xcompiler -fPIC -o libdecoder.so decoder.cu
+make: Leaving directory '/workspace/speech-bci-holoscan/cuda'
+
+== quick check: one recording day ==
+t15.2025.04.13: 25 sentences, 5818 steps so far, 353 s
+
+25 sentences, 5818 steps, scores up to 58.6 in size
+phoneme error rate 21.40% (the checkpoint records 10.10%)
+  pytorch plain / cpu              largest difference 8.20e-05   other best phoneme on 0 steps   ok
+  pytorch ahead / cpu              largest difference 3.24e-05   other best phoneme on 0 steps   ok
+  pytorch plain / gpu              largest difference 4.20e-05   other best phoneme on 0 steps   ok
+  pytorch ahead / gpu              largest difference 3.62e-05   other best phoneme on 0 steps   ok
+  kernels plain / row-major        largest difference 9.82e-05   other best phoneme on 0 steps   ok
+  kernels plain / column-major     largest difference 9.82e-05   other best phoneme on 0 steps   ok
+  kernels ahead / row-major        largest difference 7.25e-05   other best phoneme on 0 steps   ok
+  kernels ahead / column-major     largest difference 7.25e-05   other best phoneme on 0 steps   ok
+
+== time each decoder ==
+{
+  "cpu": "AMD EPYC 7352 24-Core Processor",
+  "cpus_usable": 48,
+  "pytorch_cpu_threads": 24,
+  "pytorch": "2.15.0+cu132",
+  "python": "3.12.3",
+  "gpu": "NVIDIA RTX 4000 Ada Generation",
+  "nvidia_smi": "NVIDIA RTX 4000 Ada Generation, 595.112.07, 20475 MiB",
+  "cuda": "13.2",
+  "cudnn_tf32_allowed": true
+}
+
+2000 timed steps after 50 warm-up steps, day t15.2025.04.13, times in ms
+                                        after the last row                whole step          
+                                     typical       p99     worst   typical       p99     worst
+pytorch plain / cpu                    9.096    82.475   178.960     9.153    82.531   179.009
+pytorch ahead / cpu                    3.252    74.546    91.348    11.611    85.093   172.350
+pytorch plain / gpu                    0.682     0.805     1.988     0.715     0.849     2.227
+pytorch ahead / gpu                    1.119     1.351     1.830     2.281     2.703     3.697
+kernels plain / row-major              1.706     1.750    67.025     1.749     1.889    67.074
+kernels plain / column-major           0.764     0.789     0.979     0.806     0.915     1.094
+kernels ahead / row-major              0.477     0.499     0.575     1.886     1.986     4.790
+kernels ahead / column-major           0.255     0.273    60.776     0.888     1.002    61.433
+
+saved runs/bench.json
+
+== run the Holoscan pipeline ==
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "kernels-ahead",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 0.50161,
+    "p99": 1.336010559999998,
+    "worst": 3.01371
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.06921250000000001,
+    "p99": 0.43347159,
+    "worst": 2.145304
+  },
+  "decode_ms": {
+    "typical": 0.34648,
+    "p99": 0.5287518999999999,
+    "worst": 1.075202
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.08080799999999999,
+    "p99": 0.2877886999999998,
+    "worst": 2.596327
+  },
+  "gap_between_rows_ms": {
+    "shortest": 17.906261,
+    "typical": 19.999383,
+    "longest": 22.112756
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "kernels-plain",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 1.0191050000000001,
+    "p99": 1.3544807099999998,
+    "worst": 1.670869
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.067052,
+    "p99": 0.23791409999999993,
+    "worst": 0.536806
+  },
+  "decode_ms": {
+    "typical": 0.896661,
+    "p99": 1.0583325099999998,
+    "worst": 1.574717
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.0566065,
+    "p99": 0.1334977,
+    "worst": 0.293589
+  },
+  "gap_between_rows_ms": {
+    "shortest": 16.731267,
+    "typical": 19.999693,
+    "longest": 23.312631
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "pytorch-ahead",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 2.220701,
+    "p99": 3.6806212899999977,
+    "worst": 5.161074
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.083897,
+    "p99": 0.2774349,
+    "worst": 1.942888
+  },
+  "decode_ms": {
+    "typical": 2.049486,
+    "p99": 3.1206522399999987,
+    "worst": 4.974597
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.07892199999999999,
+    "p99": 0.1812584999999999,
+    "worst": 0.908397
+  },
+  "gap_between_rows_ms": {
+    "shortest": 16.996864,
+    "typical": 19.999663,
+    "longest": 23.094495
+  }
+}
+[error] [run_session.cpp:161] RunSession failed: run_generation=1 category=failed diagnostics=1
+error RUNTIME_OPERATOR_CALLBACK_FAILED [id=183, graph_generation=14, graph=1, vertex=recording, vertex_id=3, operator=recording, operation=kCompute, role=kPrimary, cause=kBackpressured: Traceback (most recent call last):\x0a\x0a  File "/workspace/speech-bci-holoscan/app.py", line 41, in compute\x0a    self.out.emit((now, rows[self.played]))\x0a\x0aholoscan.errors.BackpressuredError: kBackpressured\x0a, service=operator_compute] [diagnostic_index=0]
+error RUNTIME_OPERATOR_CALLBACK_FAILED [id=183, graph_generation=14, graph=1, vertex=recording, vertex_id=3, operator=recording, operation=kCompute, role=kPrimary, cause=kBackpressured: Traceback (most recent call last):\x0a\x0a  File "/workspace/speech-bci-holoscan/app.py", line 41, in compute\x0a    self.out.emit((now, rows[self.played]))\x0a\x0aholoscan.errors.BackpressuredError: kBackpressured\x0a, service=operator_compute] [diagnostic_index=0]
+FAILED in the step above (run.sh line 46)
+
+== machine ==
+Sun Dec  6 23:32:44 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX 4000 Ada Gene...    On  |   00000000:81:00.0 Off |                  Off |
+| 30%   36C    P8              9W /  130W |       2MiB /  20475MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Build cuda_13.0.r13.0/compiler.36424714_0
+/usr/bin/make
+/usr/bin/g++
+Python 3.12.3
+
+== install ==
+holoscan 5.0.0 torch 2.15.0+cu132 cuda 13.2
+
+== run the Holoscan pipeline ==
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "kernels-ahead",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 0.49933,
+    "p99": 1.1272486199999994,
+    "worst": 3.783912
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.080372,
+    "p99": 0.2287011099999999,
+    "worst": 2.236177
+  },
+  "decode_ms": {
+    "typical": 0.35871050000000004,
+    "p99": 0.5602375099999999,
+    "worst": 3.661119
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.060562,
+    "p99": 0.1337485,
+    "worst": 2.69694
+  },
+  "gap_between_rows_ms": {
+    "shortest": 17.413179,
+    "typical": 19.999775,
+    "longest": 22.598182
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "kernels-plain",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 1.078532,
+    "p99": 2.83630001,
+    "worst": 3.962278
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.0828225,
+    "p99": 0.9422547999999998,
+    "worst": 2.941538
+  },
+  "decode_ms": {
+    "typical": 0.9156675000000001,
+    "p99": 1.14687951,
+    "worst": 2.847875
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.070382,
+    "p99": 0.5707106199999963,
+    "worst": 2.0134
+  },
+  "gap_between_rows_ms": {
+    "shortest": 17.427678,
+    "typical": 19.999635,
+    "longest": 22.591173
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "pytorch-ahead",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 2.4138275,
+    "p99": 4.58932131,
+    "worst": 4.941837
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.07220199999999999,
+    "p99": 0.6608216799999973,
+    "worst": 2.580347
+  },
+  "decode_ms": {
+    "typical": 2.1296785,
+    "p99": 3.6895557899999973,
+    "worst": 4.576166
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.073327,
+    "p99": 1.1677913099999997,
+    "worst": 2.468413
+  },
+  "gap_between_rows_ms": {
+    "shortest": 17.578693,
+    "typical": 19.999796,
+    "longest": 22.446658
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "pytorch-plain",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "each",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 1.4264625,
+    "p99": 4.005687129999999,
+    "worst": 4.925086
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.079182,
+    "p99": 1.9898270999999907,
+    "worst": 3.085741
+  },
+  "decode_ms": {
+    "typical": 1.242767,
+    "p99": 1.97442981,
+    "worst": 4.114453
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.0766675,
+    "p99": 0.1663933999999999,
+    "worst": 2.620078
+  },
+  "gap_between_rows_ms": {
+    "shortest": 16.969725,
+    "typical": 19.999585,
+    "longest": 23.020895
+  }
+}
+AY D | L AY K | T UW | S IY | K R AE L AH N T S | AH V | DH AH | L AY R V Z | W IY | AA R | W AY T | S IH M P L IY | AE T | AH | P IH P IY
+{
+  "decoder": "kernels-ahead",
+  "device": "cuda",
+  "holoscan": "5.0.0",
+  "threads": "one",
+  "steps": 500,
+  "row_period_ms": 20,
+  "row_to_phoneme_ms": {
+    "typical": 0.44952800000000004,
+    "p99": 0.7237651900000001,
+    "worst": 0.828475
+  },
+  "waiting_for_decode_ms": {
+    "typical": 0.0407615,
+    "p99": 0.1305845,
+    "worst": 0.248707
+  },
+  "decode_ms": {
+    "typical": 0.33675,
+    "p99": 0.4912432,
+    "worst": 0.624519
+  },
+  "scores_to_sink_ms": {
+    "typical": 0.06478149999999999,
+    "p99": 0.10345189999999997,
+    "worst": 0.153035
+  },
+  "gap_between_rows_ms": {
+    "shortest": 19.640674,
+    "typical": 19.999706,
+    "longest": 20.359647
+  }
+}
+
+== results ==
+
+NVIDIA RTX 4000 Ada Generation, AMD EPYC 7352 24-Core Processor, 24 PyTorch CPU threads
+
+
+| Decoder | After the last row: typical | p99 | worst | Whole step: typical | p99 | worst |
+| --- | --- | --- | --- | --- | --- | --- |
+| pytorch plain / cpu | 9.096 | 82.475 | 178.960 | 9.153 | 82.531 | 179.009 |
+| pytorch ahead / cpu | 3.252 | 74.546 | 91.348 | 11.611 | 85.093 | 172.350 |
+| pytorch plain / gpu | 0.682 | 0.805 | 1.988 | 0.715 | 0.849 | 2.227 |
+| pytorch ahead / gpu | 1.119 | 1.351 | 1.830 | 2.281 | 2.703 | 3.697 |
+| kernels plain / row-major | 1.706 | 1.750 | 67.025 | 1.749 | 1.889 | 67.074 |
+| kernels plain / column-major | 0.764 | 0.789 | 0.979 | 0.806 | 0.915 | 1.094 |
+| kernels ahead / row-major | 0.477 | 0.499 | 0.575 | 1.886 | 1.986 | 4.790 |
+| kernels ahead / column-major | 0.255 | 0.273 | 60.776 | 0.888 | 1.002 | 61.433 |
+
+| Decoder in the pipeline | Threads | Row to phoneme: typical | p99 | worst | Decode call: typical | Longest gap between rows |
+| --- | --- | --- | --- | --- | --- | --- |
+| kernels-ahead | each | 0.499 | 1.127 | 3.784 | 0.359 | 22.598 |
+| kernels-ahead | one | 0.450 | 0.724 | 0.828 | 0.337 | 20.360 |
+| kernels-plain | each | 1.079 | 2.836 | 3.962 | 0.916 | 22.591 |
+| pytorch-ahead | each | 2.414 | 4.589 | 4.942 | 2.130 | 22.447 |
+| pytorch-plain | each | 1.426 | 4.006 | 4.925 | 1.243 | 23.021 |
+
+saved runs/results.json
+ALL STEPS PASSED
+
+== machine ==
+Sun Dec  6 23:46:49 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX 4000 Ada Gene...    On  |   00000000:81:00.0 Off |                  Off |
+| 30%   36C    P8              9W /  130W |       2MiB /  20475MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Build cuda_13.0.r13.0/compiler.36424714_0
+/usr/bin/make
+/usr/bin/g++
+Python 3.12.3
+
+== install ==
+holoscan 5.0.0 torch 2.15.0+cu132 cuda 13.2
+
+== time each decoder ==
+{
+  "cpu": "AMD EPYC 7352 24-Core Processor",
+  "cpus_usable": 8,
+  "pytorch_cpu_threads": 9,
+  "pytorch": "2.15.0+cu132",
+  "python": "3.12.3",
+  "gpu": "NVIDIA RTX 4000 Ada Generation",
+  "nvidia_smi": "NVIDIA RTX 4000 Ada Generation, 595.112.07, 20475 MiB",
+  "cuda": "13.2",
+  "cudnn_tf32_allowed": true
+}
+
+2000 timed steps after 50 warm-up steps, day t15.2025.04.13, times in ms
+                                        after the last row                whole step          
+                                     typical       p99     worst   typical       p99     worst
+pytorch plain / cpu                    8.656    26.673    27.766     8.709    26.725    27.817
+pytorch ahead / cpu                    3.128    20.468    22.372    11.449    29.427    37.776
+pytorch plain / gpu                    0.683     0.781     1.426     0.716     0.826     1.469
+pytorch ahead / gpu                    1.044     1.302     2.541     2.131     2.629     4.119
+kernels plain / row-major              1.708     1.734    61.783     1.753     1.850    61.831
+kernels plain / column-major           0.761     0.788     0.895     0.803     0.920     1.330
+kernels ahead / row-major              0.484     0.500     0.649     1.894     1.993     4.265
+kernels ahead / column-major           0.256     0.271    60.816     0.887     0.988    61.452
+
+saved runs/bench.json
+
+== full check: the kernels on every recording day in data/ ==
+t15.2023.08.13: 35 sentences, 6301 steps so far, 41 s
+t15.2023.08.18: 84 sentences, 14848 steps so far, 97 s
+t15.2023.08.20: 132 sentences, 23462 steps so far, 153 s
+t15.2023.08.25: 157 sentences, 28167 steps so far, 184 s
+t15.2023.08.27: 182 sentences, 32173 steps so far, 210 s
+t15.2023.09.01: 231 sentences, 41020 steps so far, 268 s
+t15.2023.09.03: 265 sentences, 46906 steps so far, 306 s
+t15.2023.09.24: 300 sentences, 53679 steps so far, 350 s
+t15.2023.09.29: 348 sentences, 66318 steps so far, 433 s
+t15.2023.10.01: 392 sentences, 75942 steps so far, 496 s
+t15.2023.10.06: 428 sentences, 83483 steps so far, 545 s
+t15.2023.10.08: 445 sentences, 87974 steps so far, 575 s
+t15.2023.10.13: 489 sentences, 97751 steps so far, 638 s
+t15.2023.10.15: 533 sentences, 109808 steps so far, 717 s
+t15.2023.10.20: 542 sentences, 112325 steps so far, 734 s
+t15.2023.10.22: 575 sentences, 119574 steps so far, 781 s
+t15.2023.11.03: 625 sentences, 132676 steps so far, 867 s
+t15.2023.11.04: 640 sentences, 135732 steps so far, 887 s
+t15.2023.11.17: 665 sentences, 142895 steps so far, 934 s
+t15.2023.11.19: 685 sentences, 147427 steps so far, 964 s
+t15.2023.11.26: 729 sentences, 159269 steps so far, 1042 s
+t15.2023.12.03: 763 sentences, 166929 steps so far, 1092 s
+t15.2023.12.08: 813 sentences, 179659 steps so far, 1176 s
+t15.2023.12.10: 838 sentences, 186784 steps so far, 1222 s
+t15.2023.12.17: 868 sentences, 193872 steps so far, 1269 s
+t15.2023.12.29: 918 sentences, 204958 steps so far, 1341 s
+t15.2024.02.25: 941 sentences, 210548 steps so far, 1378 s
+t15.2024.03.08: 965 sentences, 215820 steps so far, 1412 s
+t15.2024.03.15: 1013 sentences, 227349 steps so far, 1488 s
+t15.2024.03.17: 1061 sentences, 238315 steps so far, 1559 s
+t15.2024.05.10: 1086 sentences, 243474 steps so far, 1593 s
+t15.2024.06.14: 1111 sentences, 248969 steps so far, 1629 s
+t15.2024.07.19: 1159 sentences, 257876 steps so far, 1687 s
+t15.2024.07.21: 1205 sentences, 270698 steps so far, 1771 s
+t15.2024.07.28: 1253 sentences, 283141 steps so far, 1852 s
+t15.2025.01.10: 1276 sentences, 287505 steps so far, 1881 s
+t15.2025.01.12: 1323 sentences, 300401 steps so far, 1965 s
+t15.2025.03.14: 1347 sentences, 304522 steps so far, 1992 s
+t15.2025.03.16: 1371 sentences, 311922 steps so far, 2041 s
+t15.2025.03.30: 1401 sentences, 318807 steps so far, 2086 s
+t15.2025.04.13: 1426 sentences, 324625 steps so far, 2124 s
+
+1426 sentences, 324625 steps, scores up to 58.6 in size
+phoneme error rate 10.11% (the checkpoint records 10.10%)
+  kernels plain / row-major        largest difference 1.99e-04   other best phoneme on 0 steps   ok
+  kernels plain / column-major     largest difference 1.99e-04   other best phoneme on 0 steps   ok
+  kernels ahead / row-major        largest difference 1.03e-04   other best phoneme on 0 steps   ok
+  kernels ahead / column-major     largest difference 1.03e-04   other best phoneme on 0 steps   ok
+
+== results ==
+
+NVIDIA RTX 4000 Ada Generation, AMD EPYC 7352 24-Core Processor, 9 PyTorch CPU threads
+
+1426 sentences, 324625 steps, tolerance 0.001, phoneme error rate 10.11%
+
+| Decoder | Largest difference | Steps with another best phoneme |
+| --- | --- | --- |
+| kernels plain / row-major | 2.0e-04 | 0 |
+| kernels plain / column-major | 2.0e-04 | 0 |
+| kernels ahead / row-major | 1.0e-04 | 0 |
+| kernels ahead / column-major | 1.0e-04 | 0 |
+
+| Decoder | After the last row: typical | p99 | worst | Whole step: typical | p99 | worst |
+| --- | --- | --- | --- | --- | --- | --- |
+| pytorch plain / cpu | 8.656 | 26.673 | 27.766 | 8.709 | 26.725 | 27.817 |
+| pytorch ahead / cpu | 3.128 | 20.468 | 22.372 | 11.449 | 29.427 | 37.776 |
+| pytorch plain / gpu | 0.683 | 0.781 | 1.426 | 0.716 | 0.826 | 1.469 |
+| pytorch ahead / gpu | 1.044 | 1.302 | 2.541 | 2.131 | 2.629 | 4.119 |
+| kernels plain / row-major | 1.708 | 1.734 | 61.783 | 1.753 | 1.850 | 61.831 |
+| kernels plain / column-major | 0.761 | 0.788 | 0.895 | 0.803 | 0.920 | 1.330 |
+| kernels ahead / row-major | 0.484 | 0.500 | 0.649 | 1.894 | 1.993 | 4.265 |
+| kernels ahead / column-major | 0.256 | 0.271 | 60.816 | 0.887 | 0.988 | 61.452 |
+
+| Decoder in the pipeline | Threads | Row to phoneme: typical | p99 | worst | Decode call: typical | Longest gap between rows |
+| --- | --- | --- | --- | --- | --- | --- |
+| kernels-ahead | each | 0.499 | 1.127 | 3.784 | 0.359 | 22.598 |
+| kernels-ahead | one | 0.450 | 0.724 | 0.828 | 0.337 | 20.360 |
+| kernels-plain | each | 1.079 | 2.836 | 3.962 | 0.916 | 22.591 |
+| pytorch-ahead | each | 2.414 | 4.589 | 4.942 | 2.130 | 22.447 |
+| pytorch-plain | each | 1.426 | 4.006 | 4.925 | 1.243 | 23.021 |
+
+saved runs/results.json
+ALL STEPS PASSED

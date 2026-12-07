@@ -1,0 +1,322 @@
+{
+  "check": {
+    "reference": "model.forward, PyTorch, CPU, float32, one whole sentence at a time",
+    "days": 41,
+    "sentences": 1426,
+    "steps": 324625,
+    "tolerance": 0.001,
+    "largest_reference_score": 58.61269760131836,
+    "phoneme_error_rate": 0.10113065326633165,
+    "published_phoneme_error_rate": 0.10100985318422318,
+    "decoders": {
+      "kernels plain / row-major": {
+        "largest_difference": 0.00019860267639160156,
+        "steps_with_other_best_phoneme": 0,
+        "passed": true
+      },
+      "kernels plain / column-major": {
+        "largest_difference": 0.00019860267639160156,
+        "steps_with_other_best_phoneme": 0,
+        "passed": true
+      },
+      "kernels ahead / row-major": {
+        "largest_difference": 0.000102996826171875,
+        "steps_with_other_best_phoneme": 0,
+        "passed": true
+      },
+      "kernels ahead / column-major": {
+        "largest_difference": 0.000102996826171875,
+        "steps_with_other_best_phoneme": 0,
+        "passed": true
+      }
+    }
+  },
+  "bench": {
+    "machine": {
+      "cpu": "AMD EPYC 7352 24-Core Processor",
+      "cpus_usable": 8,
+      "pytorch_cpu_threads": 9,
+      "pytorch": "2.15.0+cu132",
+      "python": "3.12.3",
+      "gpu": "NVIDIA RTX 4000 Ada Generation",
+      "nvidia_smi": "NVIDIA RTX 4000 Ada Generation, 595.112.07, 20475 MiB",
+      "cuda": "13.2",
+      "cudnn_tf32_allowed": true
+    },
+    "day": "t15.2025.04.13",
+    "warmup": 50,
+    "timing": {
+      "pytorch plain / cpu": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 8.656123000000001,
+          "p99": 26.6731814,
+          "worst": 27.765627
+        },
+        "whole_step_ms": {
+          "typical": 8.708943999999999,
+          "p99": 26.72539139,
+          "worst": 27.817239
+        }
+      },
+      "pytorch ahead / cpu": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 3.128288,
+          "p99": 20.468318319999998,
+          "worst": 22.371836
+        },
+        "whole_step_ms": {
+          "typical": 11.4489615,
+          "p99": 29.427383,
+          "worst": 37.775636
+        }
+      },
+      "pytorch plain / gpu": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 0.6825905,
+          "p99": 0.78134621,
+          "worst": 1.426262
+        },
+        "whole_step_ms": {
+          "typical": 0.7156560000000001,
+          "p99": 0.8257626,
+          "worst": 1.468743
+        }
+      },
+      "pytorch ahead / gpu": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 1.044481,
+          "p99": 1.3022748,
+          "worst": 2.541106
+        },
+        "whole_step_ms": {
+          "typical": 2.1305484999999997,
+          "p99": 2.6293937,
+          "worst": 4.118703
+        }
+      },
+      "kernels plain / row-major": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 1.7078505000000002,
+          "p99": 1.73379599,
+          "worst": 61.783271
+        },
+        "whole_step_ms": {
+          "typical": 1.7531720000000002,
+          "p99": 1.8497649999999999,
+          "worst": 61.830773
+        }
+      },
+      "kernels plain / column-major": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 0.7605875,
+          "p99": 0.7877365000000001,
+          "worst": 0.894957
+        },
+        "whole_step_ms": {
+          "typical": 0.8031889999999999,
+          "p99": 0.9204829999999999,
+          "worst": 1.32956
+        }
+      },
+      "kernels ahead / row-major": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 0.484334,
+          "p99": 0.5002395,
+          "worst": 0.649269
+        },
+        "whole_step_ms": {
+          "typical": 1.8943115000000001,
+          "p99": 1.99265671,
+          "worst": 4.265067
+        }
+      },
+      "kernels ahead / column-major": {
+        "steps": 2000,
+        "after_last_row_ms": {
+          "typical": 0.255527,
+          "p99": 0.2711461,
+          "worst": 60.815642
+        },
+        "whole_step_ms": {
+          "typical": 0.8868214999999999,
+          "p99": 0.9877252,
+          "worst": 61.451731
+        }
+      }
+    }
+  },
+  "app": {
+    "kernels-ahead": {
+      "decoder": "kernels-ahead",
+      "device": "cuda",
+      "holoscan": "5.0.0",
+      "threads": "each",
+      "steps": 500,
+      "row_period_ms": 20,
+      "row_to_phoneme_ms": {
+        "typical": 0.49933,
+        "p99": 1.1272486199999994,
+        "worst": 3.783912
+      },
+      "waiting_for_decode_ms": {
+        "typical": 0.080372,
+        "p99": 0.2287011099999999,
+        "worst": 2.236177
+      },
+      "decode_ms": {
+        "typical": 0.35871050000000004,
+        "p99": 0.5602375099999999,
+        "worst": 3.661119
+      },
+      "scores_to_sink_ms": {
+        "typical": 0.060562,
+        "p99": 0.1337485,
+        "worst": 2.69694
+      },
+      "gap_between_rows_ms": {
+        "shortest": 17.413179,
+        "typical": 19.999775,
+        "longest": 22.598182
+      }
+    },
+    "kernels-ahead_one-thread": {
+      "decoder": "kernels-ahead",
+      "device": "cuda",
+      "holoscan": "5.0.0",
+      "threads": "one",
+      "steps": 500,
+      "row_period_ms": 20,
+      "row_to_phoneme_ms": {
+        "typical": 0.44952800000000004,
+        "p99": 0.7237651900000001,
+        "worst": 0.828475
+      },
+      "waiting_for_decode_ms": {
+        "typical": 0.0407615,
+        "p99": 0.1305845,
+        "worst": 0.248707
+      },
+      "decode_ms": {
+        "typical": 0.33675,
+        "p99": 0.4912432,
+        "worst": 0.624519
+      },
+      "scores_to_sink_ms": {
+        "typical": 0.06478149999999999,
+        "p99": 0.10345189999999997,
+        "worst": 0.153035
+      },
+      "gap_between_rows_ms": {
+        "shortest": 19.640674,
+        "typical": 19.999706,
+        "longest": 20.359647
+      }
+    },
+    "kernels-plain": {
+      "decoder": "kernels-plain",
+      "device": "cuda",
+      "holoscan": "5.0.0",
+      "threads": "each",
+      "steps": 500,
+      "row_period_ms": 20,
+      "row_to_phoneme_ms": {
+        "typical": 1.078532,
+        "p99": 2.83630001,
+        "worst": 3.962278
+      },
+      "waiting_for_decode_ms": {
+        "typical": 0.0828225,
+        "p99": 0.9422547999999998,
+        "worst": 2.941538
+      },
+      "decode_ms": {
+        "typical": 0.9156675000000001,
+        "p99": 1.14687951,
+        "worst": 2.847875
+      },
+      "scores_to_sink_ms": {
+        "typical": 0.070382,
+        "p99": 0.5707106199999963,
+        "worst": 2.0134
+      },
+      "gap_between_rows_ms": {
+        "shortest": 17.427678,
+        "typical": 19.999635,
+        "longest": 22.591173
+      }
+    },
+    "pytorch-ahead": {
+      "decoder": "pytorch-ahead",
+      "device": "cuda",
+      "holoscan": "5.0.0",
+      "threads": "each",
+      "steps": 500,
+      "row_period_ms": 20,
+      "row_to_phoneme_ms": {
+        "typical": 2.4138275,
+        "p99": 4.58932131,
+        "worst": 4.941837
+      },
+      "waiting_for_decode_ms": {
+        "typical": 0.07220199999999999,
+        "p99": 0.6608216799999973,
+        "worst": 2.580347
+      },
+      "decode_ms": {
+        "typical": 2.1296785,
+        "p99": 3.6895557899999973,
+        "worst": 4.576166
+      },
+      "scores_to_sink_ms": {
+        "typical": 0.073327,
+        "p99": 1.1677913099999997,
+        "worst": 2.468413
+      },
+      "gap_between_rows_ms": {
+        "shortest": 17.578693,
+        "typical": 19.999796,
+        "longest": 22.446658
+      }
+    },
+    "pytorch-plain": {
+      "decoder": "pytorch-plain",
+      "device": "cuda",
+      "holoscan": "5.0.0",
+      "threads": "each",
+      "steps": 500,
+      "row_period_ms": 20,
+      "row_to_phoneme_ms": {
+        "typical": 1.4264625,
+        "p99": 4.005687129999999,
+        "worst": 4.925086
+      },
+      "waiting_for_decode_ms": {
+        "typical": 0.079182,
+        "p99": 1.9898270999999907,
+        "worst": 3.085741
+      },
+      "decode_ms": {
+        "typical": 1.242767,
+        "p99": 1.97442981,
+        "worst": 4.114453
+      },
+      "scores_to_sink_ms": {
+        "typical": 0.0766675,
+        "p99": 0.1663933999999999,
+        "worst": 2.620078
+      },
+      "gap_between_rows_ms": {
+        "shortest": 16.969725,
+        "typical": 19.999585,
+        "longest": 23.020895
+      }
+    }
+  }
+}
